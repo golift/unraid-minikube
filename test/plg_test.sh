@@ -47,7 +47,7 @@ if missing:
 PY
 
 if grep -E -n -R --exclude-dir=.git 'slvr|192\.168\.|golift\.tv' \
-  minikube.plg src hack README.md ca_profile.xml plugins; then
+  minikube.plg src hack README.md ca_profile.xml plugins .github; then
   echo "FAIL: local network details leaked into the repo" >&2
   exit 1
 fi

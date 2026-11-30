@@ -7,5 +7,5 @@ test: build
 	./test/run.sh
 
 check: build
-	shellcheck -x build.sh src/*.sh test/*.sh
+	shellcheck -x build.sh hack/bump-versions.sh src/*.sh test/*.sh
 	./test/run.sh
