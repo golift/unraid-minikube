@@ -32,7 +32,7 @@ A **minikube** page under **Settings → User Utilities** shows `minikube status
 | kubectl | the Kubernetes release minikube uses by default |
 | driver | kvm2 |
 | VM name | `minikube` |
-| default size | 2 CPUs, 6 GB RAM, 20 GB disk |
+| default size | 2 CPUs and 20 GB disk. Memory is a quarter of system RAM, at least 3 GB and at most 6 GB. |
 
 `minikube start` with no flags uses those minikube defaults. Pass `--cpus`, `--memory`, or `--disk-size` to change them.
 

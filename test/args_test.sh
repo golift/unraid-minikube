@@ -35,6 +35,26 @@ assert_eq "${MINIKUBE_ARGS[*]}" "version" "other commands are unchanged"
 minikube_adjust_args 0
 assert_eq "${#MINIKUBE_ARGS[@]}" "0" "no arguments stay empty"
 
+minikube_adjust_args 0 --profile=test start
+assert_eq "${MINIKUBE_ARGS[*]}" "--profile=test start --force" "an attached profile flag still gains --force"
+
+minikube_adjust_args 0 -p test start --cpus=2
+assert_eq "${MINIKUBE_ARGS[*]}" "-p test start --force --cpus=2" "a profile value still gains --force after start"
+
+minikube_adjust_args 0 -p test start --force
+assert_eq "${MINIKUBE_ARGS[*]}" "-p test start --force" "force after a profile flag is kept"
+
+minikube_adjust_args 0 -p test version
+assert_eq "${MINIKUBE_ARGS[*]}" "-p test version" "a profile flag on another command is unchanged"
+
+assert_eq "$(minikube_subcommand --profile=test start)" "start" "subcommand follows an attached profile flag"
+assert_eq "$(minikube_subcommand -p test status)" "status" "subcommand follows a profile value"
+assert_eq "$(minikube_subcommand --user root -v 2 config view)" "config" "subcommand follows value-taking flags"
+if minikube_subcommand --help >/dev/null 2>&1; then
+  echo "FAIL: flags alone are not a subcommand" >&2
+  exit 1
+fi
+
 if version_gt "2026.11.30.2" "2026.11.30.1"; then
   :
 else

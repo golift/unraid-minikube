@@ -21,13 +21,6 @@
 - Default the driver to kvm2. The node is a libvirt VM named minikube.
 </CHANGES>
 
-<!-- Replace files left over from a previous version of this plugin. -->
-<FILE Run="/bin/bash">
-<INLINE><![CDATA[
-@@FILE:src/preclean.sh@@
-]]></INLINE>
-</FILE>
-
 <FILE Name="/boot/config/plugins/&name;/minikube">
 <URL>https://github.com/kubernetes/minikube/releases/download/@@MINIKUBE_VERSION@@/minikube-linux-amd64</URL>
 <SHA256>@@MINIKUBE_SHA256@@</SHA256>
@@ -36,6 +29,13 @@
 <FILE Name="/boot/config/plugins/&name;/kubectl">
 <URL>https://dl.k8s.io/release/@@KUBECTL_VERSION@@/bin/linux/amd64/kubectl</URL>
 <SHA256>@@KUBECTL_SHA256@@</SHA256>
+</FILE>
+
+<!-- Replace generated files only after both downloads have been verified. -->
+<FILE Run="/bin/bash">
+<INLINE><![CDATA[
+@@FILE:src/preclean.sh@@
+]]></INLINE>
 </FILE>
 
 <FILE Name="/usr/local/emhttp/plugins/&name;/lib.sh" Mode="0644">

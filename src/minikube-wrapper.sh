@@ -6,7 +6,7 @@ set -euo pipefail
 # shellcheck source=lib.sh
 source /usr/local/emhttp/plugins/minikube/lib.sh
 
-cmd="${1:-}"
+cmd=$(minikube_subcommand "$@" || true)
 if minikube_needs_state "$cmd"; then
   if ! minikube_pool_ready; then
     echo "minikube: no pool is mounted yet; start the array first" >&2

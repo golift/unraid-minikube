@@ -37,6 +37,7 @@ add_pool() {
   local root="$1"
   local name="$2"
   mkdir -p "$root/mnt/$name" "$root/boot/config/pools"
+  touch "$root/mnt/$name/.mountpoint"
   printf 'diskFsProfile="auto"\n' > "$root/boot/config/pools/$name.cfg"
 }
 
@@ -59,10 +60,11 @@ write_share "$ROOT" ""
 assert_eq "$(minikube_pool_name "$ROOT")" "cache" "empty share pool falls back to cache"
 
 write_share "$ROOT" tank
-rmdir "$ROOT/mnt/cache"
+rm -rf "${ROOT:?}/mnt/cache"
 assert_eq "$(minikube_state_dir)" "$ROOT/mnt/tank/minikube" "uses the mounted appdata pool"
 
 mkdir -p "$ROOT/mnt/cache"
+touch "$ROOT/mnt/cache/.mountpoint"
 seed_state "$ROOT/mnt/cache/appdata/minikube"
 seed_state "$ROOT/mnt/user/appdata/minikube"
 write_share "$ROOT" cache
@@ -75,6 +77,20 @@ rm -rf "$ROOT/mnt/cache/appdata" "$ROOT/mnt/tank/appdata" "$ROOT/mnt/user"
 mkdir -p "$ROOT/boot/config/plugins/minikube"
 printf 'STATE_DIR="%s/custom/minikube"\n' "$ROOT" > "$ROOT/boot/config/plugins/minikube/minikube.cfg"
 assert_eq "$(minikube_state_dir)" "$ROOT/custom/minikube" "config file overrides discovery"
+if minikube_pool_ready; then
+  fail "a configured path outside /mnt is not a mounted pool"
+fi
+
+printf 'STATE_DIR="%s/mnt/cache/team/clusters/minikube"\n' "$ROOT" > "$ROOT/boot/config/plugins/minikube/minikube.cfg"
+mkdir -p "$ROOT/mnt/cache/team/clusters"
+minikube_pool_ready || fail "a nested state dir should use the pool mount"
+rm "$ROOT/mnt/cache/.mountpoint"
+if minikube_pool_ready; then
+  fail "a nested state dir should fail when the pool is not mounted"
+fi
+mkdir -p "$ROOT/mnt/cache/team"
+touch "$ROOT/mnt/cache/team/.mountpoint"
+minikube_pool_ready || fail "a mounted ancestor above the state dir should count"
 
 rm -f "$ROOT/boot/config/plugins/minikube/minikube.cfg"
 rm -rf "${ROOT:?}/mnt"
