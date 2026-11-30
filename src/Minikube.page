@@ -1,0 +1,18 @@
+Menu="Utilities"
+Icon="cube"
+Title="minikube"
+---
+<?php
+// Copyright (c) 2026 Go Lift Technologies, LLC
+function minikube_page_out($cmd) {
+    $out = shell_exec($cmd);
+    if (!is_string($out) || $out === '') {
+        return "(no output)";
+    }
+    return htmlspecialchars($out, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+?>
+<p>The cluster node is a libvirt VM named <code>minikube</code>. Start and stop it from the terminal with <code>minikube</code>. The VM Manager can rewrite the domain and break the cluster.</p>
+<p>After a reboot the VM stays off until <code>minikube start</code>.</p>
+<pre><?php echo minikube_page_out('timeout 20 /usr/local/bin/minikube status 2>&1'); ?></pre>
+<pre><?php echo minikube_page_out('timeout 20 /usr/local/bin/minikube config view 2>&1'); ?></pre>
