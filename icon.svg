@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="minikube">
-  <rect width="128" height="128" rx="24" fill="#1b2430"/>
-  <g fill="none" stroke="#7eb6ff" stroke-width="6" stroke-linejoin="round">
-    <path d="M64 28 L96 46 V82 L64 100 L32 82 V46 Z"/>
-    <path d="M64 28 V64 L96 82"/>
-    <path d="M64 64 L32 82"/>
-  </g>
-</svg>
