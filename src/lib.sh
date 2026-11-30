@@ -30,12 +30,13 @@ minikube_cfg_value() {
   printf '%s\n' "$val"
 }
 
-# A path counts as usable storage. Tests treat any directory as mounted.
+# A path counts as usable storage. Tests mark a fake mount with a .mountpoint file.
 minikube_is_mounted() {
   local path="$1"
   [[ -d "$path" ]] || return 1
   if [[ -n "${MINIKUBE_FAKE_ROOT:-}" ]]; then
-    return 0
+    [[ -e "$path/.mountpoint" ]]
+    return
   fi
   mountpoint -q "$path"
 }
@@ -148,18 +149,58 @@ minikube_state_dir() {
   printf '%s\n' "$root/mnt/$pool/minikube"
 }
 
+# True when the state directory sits on a mounted pool, including nested paths
+# such as /mnt/cache/team/clusters/minikube. /mnt itself is not a pool.
 minikube_pool_ready() {
-  local state parent
+  local root state path
+  root=$(minikube_root)
   state=$(minikube_state_dir) || return 1
-  parent=$(dirname "$state")
-  if minikube_is_mounted "$parent"; then
-    return 0
-  fi
-  parent=$(dirname "$parent")
-  case "$parent" in
-    /mnt/*) minikube_is_mounted "$parent" ;;
-    *) return 1 ;;
+  path=$(dirname "$state")
+  while [[ "$path" == "${root}/mnt/"* ]]; do
+    if minikube_is_mounted "$path"; then
+      return 0
+    fi
+    path=$(dirname "$path")
+  done
+  return 1
+}
+
+# Global options that take the next argument. --flag=value is separate.
+# minikube persistent flags: --profile/-p, --bootstrapper/-b, --user.
+# klog flags registered on the same command: -v and the log_* options.
+minikube_flag_wants_value() {
+  case "$1" in
+    -p | --profile | -b | --bootstrapper | --user | -v | --v | --log_backtrace_at | --log_dir | --log_file | --log_file_max_size | --stderrthreshold | --vmodule)
+      return 0
+      ;;
   esac
+  return 1
+}
+
+# minikube_subcommand ARG... prints the subcommand after leading global options.
+minikube_subcommand() {
+  local arg want=0
+  for arg in "$@"; do
+    if [[ "$want" -eq 1 ]]; then
+      want=0
+      continue
+    fi
+    case "$arg" in
+      --) return 1 ;;
+      -*=*) continue ;;
+      -*)
+        if minikube_flag_wants_value "$arg"; then
+          want=1
+        fi
+        continue
+        ;;
+      *)
+        printf '%s\n' "$arg"
+        return 0
+        ;;
+    esac
+  done
+  return 1
 }
 
 minikube_needs_state() {
@@ -179,18 +220,34 @@ minikube_adjust_args() {
   # Read by src/minikube-wrapper.sh after this function returns.
   # shellcheck disable=SC2034
   MINIKUBE_ARGS=("$@")
-  local cmd="${1:-}"
-  local arg
+  local cmd="" arg want=0
+  local -a rebuilt=()
+  cmd=$(minikube_subcommand "$@") || true
   [[ "$uid" == "0" && "$cmd" == "start" ]] || return 0
   for arg in "$@"; do
     if [[ "$arg" == "--force" || "$arg" == "-f" ]]; then
       return 0
     fi
   done
+  # --force belongs to start, so it has to follow that word, not a leading --profile.
+  for arg in "$@"; do
+    if [[ "$want" -eq 1 ]]; then
+      rebuilt+=("$arg")
+      want=0
+      continue
+    fi
+    case "$arg" in
+      -*=*) rebuilt+=("$arg") ;;
+      -*)
+        rebuilt+=("$arg")
+        if minikube_flag_wants_value "$arg"; then
+          want=1
+        fi
+        ;;
+      start) rebuilt+=("start" "--force") ;;
+      *) rebuilt+=("$arg") ;;
+    esac
+  done
   # shellcheck disable=SC2034
-  MINIKUBE_ARGS=("$1" --force)
-  if [[ $# -gt 1 ]]; then
-    # shellcheck disable=SC2034
-    MINIKUBE_ARGS=("$1" --force "${@:2}")
-  fi
+  MINIKUBE_ARGS=("${rebuilt[@]}")
 }
