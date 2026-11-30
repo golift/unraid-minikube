@@ -1,0 +1,85 @@
+#!/bin/bash
+# Copyright (c) 2026 Go Lift Technologies, LLC
+set -euo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+# shellcheck source=../src/lib.sh
+source "$ROOT/src/lib.sh"
+
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
+
+assert_eq() {
+  local got="$1"
+  local want="$2"
+  local msg="${3:-values differ}"
+  if [[ "$got" != "$want" ]]; then
+    printf 'FAIL: %s\n  got:  %s\n  want: %s\n' "$msg" "$got" "$want" >&2
+    exit 1
+  fi
+}
+
+new_root() {
+  local root
+  root=$(mktemp -d)
+  mkdir -p "$root/boot/config/shares" "$root/boot/config/pools" "$root/mnt"
+  printf '%s\n' "$root"
+}
+
+write_share() {
+  local root="$1"
+  local pool="$2"
+  printf 'shareCachePool="%s"\r\n' "$pool" > "$root/boot/config/shares/appdata.cfg"
+}
+
+add_pool() {
+  local root="$1"
+  local name="$2"
+  mkdir -p "$root/mnt/$name" "$root/boot/config/pools"
+  printf 'diskFsProfile="auto"\n' > "$root/boot/config/pools/$name.cfg"
+}
+
+seed_state() {
+  local dir="$1"
+  mkdir -p "$dir/.minikube/config" "$dir/.minikube/machines"
+  printf '{}\n' > "$dir/.minikube/config/config.json"
+}
+
+ROOT=$(new_root)
+trap 'rm -rf "$ROOT"' EXIT
+export MINIKUBE_FAKE_ROOT="$ROOT"
+
+add_pool "$ROOT" cache
+add_pool "$ROOT" tank
+write_share "$ROOT" cache
+assert_eq "$(minikube_state_dir)" "$ROOT/mnt/cache/minikube" "new install uses the appdata pool"
+
+write_share "$ROOT" ""
+assert_eq "$(minikube_pool_name "$ROOT")" "cache" "empty share pool falls back to cache"
+
+write_share "$ROOT" tank
+rmdir "$ROOT/mnt/cache"
+assert_eq "$(minikube_state_dir)" "$ROOT/mnt/tank/minikube" "uses the mounted appdata pool"
+
+mkdir -p "$ROOT/mnt/cache"
+seed_state "$ROOT/mnt/cache/appdata/minikube"
+seed_state "$ROOT/mnt/user/appdata/minikube"
+write_share "$ROOT" cache
+assert_eq "$(minikube_state_dir)" "$ROOT/mnt/cache/appdata/minikube" "existing pool state beats the user share"
+
+seed_state "$ROOT/mnt/tank/appdata/minikube"
+assert_eq "$(minikube_state_dir)" "$ROOT/mnt/cache/appdata/minikube" "preferred pool wins when both have state"
+
+rm -rf "$ROOT/mnt/cache/appdata" "$ROOT/mnt/tank/appdata" "$ROOT/mnt/user"
+mkdir -p "$ROOT/boot/config/plugins/minikube"
+printf 'STATE_DIR="%s/custom/minikube"\n' "$ROOT" > "$ROOT/boot/config/plugins/minikube/minikube.cfg"
+assert_eq "$(minikube_state_dir)" "$ROOT/custom/minikube" "config file overrides discovery"
+
+rm -f "$ROOT/boot/config/plugins/minikube/minikube.cfg"
+rm -rf "${ROOT:?}/mnt"
+if minikube_state_dir >/dev/null 2>&1; then
+  fail "state dir should fail when no pool is mounted"
+fi
+
+echo "state tests ok"

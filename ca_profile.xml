@@ -1,0 +1,9 @@
+<CommunityApplications>
+  <Profile>
+    unRAID plugin that installs minikube and kubectl, and keeps a kvm2 cluster on a pool so it survives a reboot.
+
+    Questions and bugs: https://github.com/golift/unraid-minikube/issues
+  </Profile>
+  <Icon>https://raw.githubusercontent.com/golift/unraid-minikube/main/icon.svg</Icon>
+  <WebPage>https://github.com/golift/unraid-minikube</WebPage>
+</CommunityApplications>
