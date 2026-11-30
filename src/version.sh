@@ -24,3 +24,22 @@ next_plugin_version() {
   done
   printf '%s\n' "$candidate"
 }
+
+# kubectl_release_for_minor MINOR BODY
+# BODY is the contents of https://dl.k8s.io/release/stable-<MINOR>.txt.
+# A missing file or a different minor is an error, so a refresh cannot publish an older kubectl.
+kubectl_release_for_minor() {
+  local minor="$1"
+  local stable="$2"
+  stable=${stable//$'\r'/}
+  stable=${stable//$'\n'/}
+  case "$stable" in
+    "v${minor}".*)
+      printf '%s\n' "$stable"
+      ;;
+    *)
+      echo "stable-${minor}.txt returned '${stable}', expected v${minor}.*" >&2
+      return 1
+      ;;
+  esac
+}
