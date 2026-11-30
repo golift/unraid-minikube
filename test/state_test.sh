@@ -92,6 +92,35 @@ mkdir -p "$ROOT/mnt/cache/team"
 touch "$ROOT/mnt/cache/team/.mountpoint"
 minikube_pool_ready || fail "a mounted ancestor above the state dir should count"
 
+touch "$ROOT/mnt/cache/.mountpoint"
+printf 'STATE_DIR="%s/mnt/cache"\n' "$ROOT" > "$ROOT/boot/config/plugins/minikube/minikube.cfg"
+minikube_pool_ready || fail "the pool mount itself is a valid state dir"
+printf 'STATE_DIR="%s/mnt"\n' "$ROOT" > "$ROOT/boot/config/plugins/minikube/minikube.cfg"
+if minikube_pool_ready; then
+  fail "/mnt is not a pool"
+fi
+
+rm -f "$ROOT/boot/config/plugins/minikube/minikube.cfg"
+unset MINIKUBE_HOME KUBECONFIG
+minikube_resolve_storage
+assert_eq "$MINIKUBE_RESOLVED_HOME" "$ROOT/mnt/cache/minikube" "default home follows the mounted pool"
+assert_eq "$MINIKUBE_RESOLVED_KUBECONFIG" "$ROOT/mnt/cache/minikube/kubeconfig" "default kubeconfig follows that home"
+
+export MINIKUBE_HOME="$ROOT/mnt/cache/appdata/minikube"
+rm "$ROOT/mnt/cache/.mountpoint"
+if minikube_resolve_storage 2>/dev/null; then
+  fail "an inherited home on an unmounted pool must be rejected"
+fi
+touch "$ROOT/mnt/cache/.mountpoint"
+minikube_resolve_storage
+assert_eq "$MINIKUBE_RESOLVED_HOME" "$ROOT/mnt/cache/appdata/minikube" "an inherited home on a mounted pool is kept"
+
+export KUBECONFIG="$ROOT/ram/kubeconfig"
+if minikube_resolve_storage 2>/dev/null; then
+  fail "an inherited kubeconfig off the pool must be rejected"
+fi
+unset MINIKUBE_HOME KUBECONFIG
+
 rm -f "$ROOT/boot/config/plugins/minikube/minikube.cfg"
 rm -rf "${ROOT:?}/mnt"
 if minikube_state_dir >/dev/null 2>&1; then
