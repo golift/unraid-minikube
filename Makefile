@@ -3,9 +3,9 @@
 build:
 	./build.sh
 
-test: build
+test:
 	./test/run.sh
 
-check: build
+check:
 	shellcheck -x build.sh hack/bump-versions.sh src/*.sh test/*.sh
 	./test/run.sh

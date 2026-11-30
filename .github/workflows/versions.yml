@@ -15,10 +15,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install shellcheck and xmllint
+        run: sudo apt-get update && sudo apt-get install -y shellcheck libxml2-utils
       - name: Check upstream minikube and kubectl
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./hack/bump-versions.sh --apply
+      # Pull requests opened with the default token do not trigger test.yml.
+      - name: Lint and test
+        run: make check
       - name: Open a pull request
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:

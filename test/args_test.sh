@@ -78,4 +78,15 @@ fi
 assert_eq "$(next_plugin_version "2026.11.30.1" "2026.11.30")" "2026.11.30.2" "suffix increments on the same day"
 assert_eq "$(next_plugin_version "2026.11.30.2" "2026.12.01")" "2026.12.01" "a new day needs no suffix"
 
+assert_eq "$(kubectl_release_for_minor "1.37" "v1.37.3")" "v1.37.3" "stable file selects the patch release"
+assert_eq "$(kubectl_release_for_minor "1.37" $'v1.37.3\r\n')" "v1.37.3" "stable file tolerates a trailing CR"
+if kubectl_release_for_minor "1.37" "v1.36.0" >/dev/null 2>&1; then
+  echo "FAIL: a different Kubernetes minor should be rejected" >&2
+  exit 1
+fi
+if kubectl_release_for_minor "1.37" "" >/dev/null 2>&1; then
+  echo "FAIL: an empty stable file should be rejected" >&2
+  exit 1
+fi
+
 echo "argument and version tests ok"

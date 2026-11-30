@@ -81,14 +81,8 @@ if [[ -z "$k8s_default" ]]; then
 fi
 minor=${k8s_default#v}
 minor=${minor%.*}
-kubectl_version="$k8s_default"
-if stable=$(curl -fsSL "https://dl.k8s.io/release/stable-${minor}.txt"); then
-  stable=${stable//$'\r'/}
-  stable=${stable//$'\n'/}
-  case "$stable" in
-    "v${minor}".*) kubectl_version="$stable" ;;
-  esac
-fi
+stable=$(curl -fsSL "https://dl.k8s.io/release/stable-${minor}.txt")
+kubectl_version=$(kubectl_release_for_minor "$minor" "$stable")
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
