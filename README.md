@@ -76,7 +76,7 @@ Run `minikube delete` first, then remove the plugin. Removing the plugin deletes
 
 Plugin Manager compares `pluginURL` with this repository. A newer plugin version is offered as an update. Versions are dates (`2026.11.30.2`) because unRAID orders them with `strcmp`.
 
-Dependabot updates the SHA-pinned GitHub Actions. A weekly workflow runs the tests and opens a pull request when a newer minikube release exists. It pins kubectl to the newest patch of the Kubernetes minor version that minikube defaults to, verifies both checksums, and bumps the plugin version.
+Renovate updates the SHA-pinned GitHub Actions. A weekly workflow runs the tests and opens a pull request when a newer minikube release exists. It pins kubectl to the newest patch of the Kubernetes minor version that minikube defaults to, verifies both checksums, and bumps the plugin version.
 
 ## Development
 
