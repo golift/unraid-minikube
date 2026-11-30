@@ -149,13 +149,13 @@ minikube_state_dir() {
   printf '%s\n' "$root/mnt/$pool/minikube"
 }
 
-# True when the state directory sits on a mounted pool, including nested paths
-# such as /mnt/cache/team/clusters/minikube. /mnt itself is not a pool.
-minikube_pool_ready() {
-  local root state path
+# True when PATH is a mounted pool or a directory under one.
+# The check starts at PATH, so STATE_DIR="/mnt/cache" counts. /mnt itself does not.
+minikube_on_pool() {
+  local root path
   root=$(minikube_root)
-  state=$(minikube_state_dir) || return 1
-  path=$(dirname "$state")
+  path="$1"
+  [[ -n "$path" ]] || return 1
   while [[ "$path" == "${root}/mnt/"* ]]; do
     if minikube_is_mounted "$path"; then
       return 0
@@ -163,6 +163,41 @@ minikube_pool_ready() {
     path=$(dirname "$path")
   done
   return 1
+}
+
+# True when the state directory sits on a mounted pool, including nested paths
+# such as /mnt/cache/team/clusters/minikube.
+minikube_pool_ready() {
+  local state
+  state=$(minikube_state_dir) || return 1
+  minikube_on_pool "$state"
+}
+
+# minikube_resolve_storage sets MINIKUBE_RESOLVED_HOME and MINIKUBE_RESOLVED_KUBECONFIG.
+# Inherited values are kept only when they already sit on a mounted pool, so a shell
+# that outlives an array restart cannot recreate the cluster on the rootfs.
+minikube_resolve_storage() {
+  local state home kube
+  state=$(minikube_state_dir || true)
+  home="${MINIKUBE_HOME:-$state}"
+  if [[ -z "$home" ]] || ! minikube_on_pool "$home"; then
+    if [[ -n "${MINIKUBE_HOME:-}" ]]; then
+      echo "minikube: MINIKUBE_HOME is not on a mounted pool (${MINIKUBE_HOME}); unset it or start the array" >&2
+    else
+      echo "minikube: no pool is mounted yet; start the array first" >&2
+    fi
+    return 1
+  fi
+  kube="${KUBECONFIG:-$home/kubeconfig}"
+  if ! minikube_on_pool "$(dirname "$kube")"; then
+    echo "minikube: KUBECONFIG is not on a mounted pool (${KUBECONFIG:-$kube}); unset it or start the array" >&2
+    return 1
+  fi
+  # Read by the minikube and kubectl wrappers after this function returns.
+  # shellcheck disable=SC2034
+  MINIKUBE_RESOLVED_HOME="$home"
+  # shellcheck disable=SC2034
+  MINIKUBE_RESOLVED_KUBECONFIG="$kube"
 }
 
 # Global options that take the next argument. --flag=value is separate.

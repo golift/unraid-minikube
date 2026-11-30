@@ -4,8 +4,12 @@ set -euo pipefail
 # shellcheck source=lib.sh
 source /usr/local/emhttp/plugins/minikube/lib.sh
 
-if minikube_pool_ready; then
-  state=$(minikube_state_dir)
-  export KUBECONFIG="${KUBECONFIG:-$state/kubeconfig}"
+if [[ -n "${KUBECONFIG:-}" ]]; then
+  if ! minikube_on_pool "$(dirname "$KUBECONFIG")"; then
+    echo "kubectl: KUBECONFIG is not on a mounted pool (${KUBECONFIG}); unset it or start the array" >&2
+    exit 1
+  fi
+elif minikube_resolve_storage 2>/dev/null; then
+  export KUBECONFIG="$MINIKUBE_RESOLVED_KUBECONFIG"
 fi
 exec /usr/local/bin/kubectl.bin "$@"

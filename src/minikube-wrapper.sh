@@ -8,15 +8,13 @@ source /usr/local/emhttp/plugins/minikube/lib.sh
 
 cmd=$(minikube_subcommand "$@" || true)
 if minikube_needs_state "$cmd"; then
-  if ! minikube_pool_ready; then
-    echo "minikube: no pool is mounted yet; start the array first" >&2
-    exit 1
-  fi
-fi
-if minikube_pool_ready; then
-  state=$(minikube_state_dir)
-  export MINIKUBE_HOME="${MINIKUBE_HOME:-$state}"
-  export KUBECONFIG="${KUBECONFIG:-$state/kubeconfig}"
+  minikube_resolve_storage
+  export MINIKUBE_HOME="$MINIKUBE_RESOLVED_HOME"
+  export KUBECONFIG="$MINIKUBE_RESOLVED_KUBECONFIG"
+  mkdir -p "$MINIKUBE_HOME" "$(dirname "$KUBECONFIG")"
+elif minikube_resolve_storage 2>/dev/null; then
+  export MINIKUBE_HOME="$MINIKUBE_RESOLVED_HOME"
+  export KUBECONFIG="$MINIKUBE_RESOLVED_KUBECONFIG"
   mkdir -p "$MINIKUBE_HOME" "$(dirname "$KUBECONFIG")"
 fi
 minikube_adjust_args "$(id -u)" "$@"
